@@ -1,0 +1,16 @@
+services:
+  meshalerts:
+    build: .
+    image: meshalerts
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - data:/data
+    # Outbound connections only: nothing is published.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:

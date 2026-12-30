@@ -1,0 +1,40 @@
+[
+ {
+  "region": "TS",
+  "id": "84042303",
+  "status": "Ongoing",
+  "typeTxt": "Utkobling",
+  "customerWebText": "Tensio har planlagt en strømutkobling i dette området",
+  "municipalTxt": "Rennebu",
+  "reasonTxt": "Lav spenning ",
+  "progress": null,
+  "numAbRegained": 0,
+  "numAb": 1500,
+  "startTime": 1797922800000,
+  "lastUpdated": 1797923647000,
+  "timeLimit": 1797930000000,
+  "isTimeLimitOverwritten": false,
+  "isPoint": true,
+  "terminatedTimestamp": null,
+  "overwrittenAt": null
+ },
+ {
+  "region": "TS",
+  "id": "84053874",
+  "status": "Ongoing",
+  "typeTxt": "Driftsforstyrrelse",
+  "customerWebText": null,
+  "municipalTxt": "Orkland",
+  "reasonTxt": null,
+  "progress": null,
+  "numAbRegained": 0,
+  "numAb": 12,
+  "startTime": 1798496640000,
+  "lastUpdated": 1798496648000,
+  "timeLimit": 1798507800000,
+  "isTimeLimitOverwritten": false,
+  "isPoint": true,
+  "terminatedTimestamp": null,
+  "overwrittenAt": null
+ }
+]

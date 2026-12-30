@@ -1,0 +1,44 @@
+[
+ {
+  "id": "efae28ee-7204-4622-8e8e-6c439c43cdf4",
+  "name": "Akutt avstenging i Kronprins Olav alle 23. desember 2026",
+  "status": "Completed",
+  "startDate": "2026-12-23T09:17:08.583+00:00",
+  "estimatedLocation": {
+   "lat": 63.4252251652116,
+   "long": 10.37877269776864
+  },
+  "polygons": [],
+  "points": [],
+  "isPublic": true,
+  "content": "Melding fra Trondheim kommune. Det har oppstått et akutt behov for vannavstenging i Kronprins Olav alle. Vannet stenges i dag, fra klokken 10:20  til klokken  11:20 . Tapp opp nødvendig forbruksvann. Misfarget vann kan forekomme, se www.trondheim.kommune.no/vann Hilsen Trondheim bydrift"
+ },
+ {
+  "id": "58a482f0-df69-4c86-a328-f732ec6bd29f",
+  "name": "Planlagt arbeid på privat vannledningsnett Almevegen 30. desember 2026",
+  "status": "Completed",
+  "startDate": "2026-12-30T10:40:40.304+00:00",
+  "estimatedLocation": {
+   "lat": 63.42297967264682,
+   "long": 10.503831493371598
+  },
+  "polygons": [],
+  "points": [],
+  "isPublic": true,
+  "content": "På grunn av arbeid på privat vannledningsnett i Almevegen ,  vil vannet stenges 30. desember 2026 fra klokken 12:15 til 13:15.  Tapp opp nødvendig forbruksvann. Misfarget vann kan forekomme, se www.trondheim.kommune.no/vann.\nHilsen Trondheim bydrift."
+ },
+ {
+  "id": "8200f002-3eb3-49cc-8332-7d38e3e14570",
+  "name": "Planlagt vannavstenging  Vollabakken mandag 21. desember 2026",
+  "status": "Completed",
+  "startDate": "2026-12-19T11:00:00+00:00",
+  "estimatedLocation": {
+   "lat": 63.42025402037808,
+   "long": 10.398052414718162
+  },
+  "polygons": [],
+  "points": [],
+  "isPublic": true,
+  "content": "Melding fra Trondheim kommune. På grunn av arbeid på vannledningsnettet i Vollabakken vil vannet stenges mandag 21. desember 2026 fra klokken 08:00 til klokken 16:00. Tapp opp nødvendig forbruksvann. Misfarget vann kan forekomme. Se www.trondheim.kommune.no/vann. Hilsen Trondheim Bydrift"
+ }
+]

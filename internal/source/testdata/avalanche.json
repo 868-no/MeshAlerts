@@ -1,0 +1,50 @@
+[
+ {
+  "RegId": 475646,
+  "RegionId": 3022,
+  "RegionName": "Trollheimen",
+  "RegionTypeId": 10,
+  "RegionTypeName": "A",
+  "DangerLevel": "2",
+  "ValidFrom": "2026-12-30T00:00:00",
+  "ValidTo": "2026-12-30T23:59:59",
+  "NextWarningTime": "2026-12-31T16:00:00",
+  "PublishTime": "2026-12-29T15:37:48.63",
+  "DangerIncreaseTime": null,
+  "DangerDecreaseTime": null,
+  "MainText": "Vær varsom i terreng som har samla fokksnø. Skred er lettest å løse ut der fokksnølaget er tynt eller mykt.",
+  "LangKey": 1
+ },
+ {
+  "RegId": 475793,
+  "RegionId": 3022,
+  "RegionName": "Trollheimen",
+  "RegionTypeId": 10,
+  "RegionTypeName": "A",
+  "DangerLevel": "2",
+  "ValidFrom": "2026-12-31T00:00:00",
+  "ValidTo": "2026-12-31T23:59:59",
+  "NextWarningTime": "2027-01-01T16:00:00",
+  "PublishTime": "2026-12-30T15:37:05.493",
+  "DangerIncreaseTime": null,
+  "DangerDecreaseTime": null,
+  "MainText": "Vær varsom i terreng som har samla fokksnø. Skred er lettest å løse ut der fokksnølaget er tynt eller mykt.",
+  "LangKey": 1
+ },
+ {
+  "RegId": 475822,
+  "RegionId": 3022,
+  "RegionName": "Trollheimen",
+  "RegionTypeId": 10,
+  "RegionTypeName": "A",
+  "DangerLevel": "2",
+  "ValidFrom": "2027-01-01T00:00:00",
+  "ValidTo": "2027-01-01T23:59:59",
+  "NextWarningTime": "2027-01-02T16:00:00",
+  "PublishTime": "2026-12-30T15:37:05.517",
+  "DangerIncreaseTime": null,
+  "DangerDecreaseTime": null,
+  "MainText": "Vær varsom i terreng som har samla fokksnø. Skred er lettest å løse ut der fokksnølaget er tynt eller mykt.",
+  "LangKey": 1
+ }
+]

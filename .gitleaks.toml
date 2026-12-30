@@ -1,0 +1,9 @@
+# Extends the built-in rules.
+[extend]
+useDefault = true
+
+# .env holds the local secrets by design and is ignored by git, so it can
+# never be committed. Everything else is scanned.
+[[allowlists]]
+description = "local settings file, git-ignored"
+paths = ['''(^|/)\.env$''']

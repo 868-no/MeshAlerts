@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:a10="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <title>RSS Tidligere Nødvarsler</title>
+    <link>https://www.nodvarsel.no/rss/rss-tidligere-nodvarsler/</link>
+    <description />
+    <language>no</language>
+    <lastBuildDate>Sun, 27 Dec 2026 16:44:58 Z</lastBuildDate>
+    <a10:id>https://www.nodvarsel.no/rss/rss-tidligere-nodvarsler/</a10:id>
+    <item>
+      <guid isPermaLink="true">https://www.nodvarsel.no/tidligere-varsler/brann-pa-ferge2/</guid>
+      <link>https://www.nodvarsel.no/tidligere-varsler/brann-pa-ferge2/</link>
+      <title>Brann på ferge</title>
+      <description>Brann på ferge</description>
+      <a10:updated>2026-12-27T16:44:58Z</a10:updated>
+    </item>
+    <item>
+      <guid isPermaLink="true">https://www.nodvarsel.no/tidligere-varsler/brann-pa-ferge/</guid>
+      <link>https://www.nodvarsel.no/tidligere-varsler/brann-pa-ferge/</link>
+      <title>Brann på ferge</title>
+      <description>Brann på ferge</description>
+      <a10:updated>2026-12-27T15:15:57Z</a10:updated>
+    </item>
+    <item>
+      <guid isPermaLink="true">https://www.nodvarsel.no/tidligere-varsler/nodvarsel-fra-trondelag-politidistrikt/</guid>
+      <link>https://www.nodvarsel.no/tidligere-varsler/nodvarsel-fra-trondelag-politidistrikt/</link>
+      <title>Nødvarsel fra Trøndelag politidistrikt.</title>
+      <description>Nødvarsel fra Trøndelag politidistrikt.</description>
+      <a10:updated>2026-12-10T20:56:42Z</a10:updated>
+    </item>
+  </channel>
+</rss>
