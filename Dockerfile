@@ -1,13 +1,17 @@
 # syntax=docker/dockerfile:1
 
-FROM golang:1.27-alpine AS build
+# The build stage runs on the builder's own architecture and cross-compiles,
+# so multi-architecture images need no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY internal ./internal
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/meshalerts ./cmd/meshalerts \
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/meshalerts ./cmd/meshalerts \
     && mkdir /out/data
 
 # No shell, no package manager; CA certificates included. The time-zone

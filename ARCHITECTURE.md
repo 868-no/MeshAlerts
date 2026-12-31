@@ -283,7 +283,7 @@ Everything runs through the `Makefile`, with tool versions pinned there, so loca
 | `make proto` | Regenerates the Meshtastic protobuf code |
 | `make hooks` | Installs the pre-commit hook that runs `make lint` |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, test and audit on every push and pull request and once a week. Dependabot watches Go modules, Actions and the Docker base image.
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, test and audit on every push and pull request and once a week. Dependabot watches Go modules, Actions and the Docker base image. When those pass, it builds the image for amd64 and arm64 and, for pushes to `main` and version tags, publishes it to `ghcr.io/868-no/meshalerts`.
 
 ## Status
 

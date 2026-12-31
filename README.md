@@ -19,6 +19,16 @@ To transmit, set up a channel on your Meshtastic node yourself, then set `MESHAL
 
 All settings are described in [.env.example](.env.example).
 
+### Using the published image
+
+Every push to `main` that passes the checks publishes an image for amd64 and arm64:
+
+```sh
+docker pull ghcr.io/868-no/meshalerts:latest
+```
+
+To run that instead of building locally, set `image: ghcr.io/868-no/meshalerts:latest` in `compose.yaml` and drop `--build`. Version tags (`v1.2.3`) are published as `1.2.3` and `1.2`. While the repository is private, pulling needs `docker login ghcr.io`.
+
 ## What gets sent
 
 - **At once:** orange and red warnings, power outages of 1000+ customers, emergency alerts that mention Trøndelag.
