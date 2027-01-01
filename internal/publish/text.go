@@ -61,6 +61,14 @@ func Full(e store.Event, loc *time.Location) string {
 	return s
 }
 
+// updatePrefix marks a message as news about something already announced.
+func updatePrefix(update bool) string {
+	if update {
+		return "Oppdatering: "
+	}
+	return ""
+}
+
 func joinNonEmpty(sep string, parts ...string) string {
 	var keep []string
 	for _, p := range parts {
@@ -91,6 +99,29 @@ func Truncate(s string, maxBytes int) string {
 	}
 	return strings.TrimRight(s[:cut], " ,.;:–-") + ellipsis
 }
+
+// TruncateWords is Truncate for running text: it cuts between words when a
+// word boundary is near the limit, so the message does not end mid-word.
+func TruncateWords(s string, maxBytes int) string {
+	t := Truncate(s, maxBytes)
+	if t == s || t == "" {
+		return t
+	}
+	const ellipsis = "…"
+	body := strings.TrimSuffix(t, ellipsis)
+	// Truncate already ended on a boundary if the next byte of s is a space.
+	if len(body) < len(s) && s[len(body)] == ' ' {
+		return t
+	}
+	i := strings.LastIndexByte(body, ' ')
+	if i < 0 || len(body)-i > maxWordBacktrack {
+		return t
+	}
+	return strings.TrimRight(body[:i], " ,.;:–-") + ellipsis
+}
+
+// maxWordBacktrack is how many bytes TruncateWords gives up to end on a word.
+const maxWordBacktrack = 24
 
 // Split breaks s into at most maxParts messages of at most maxBytes bytes,
 // cutting between words and numbering the parts. Text beyond the last part is

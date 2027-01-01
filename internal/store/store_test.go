@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -162,12 +163,48 @@ func TestPublishRecord(t *testing.T) {
 	if _, ok, err := s.Published(ctx, "power", "a"); ok || err != nil {
 		t.Fatalf("ok = %v, err = %v", ok, err)
 	}
-	if err := s.MarkPublished(ctx, "power", "a", item.Severe, t0); err != nil {
+	if err := s.MarkPublished(ctx, "power", "a", item.Severe, "Feil på linje.", t0); err != nil {
 		t.Fatal(err)
 	}
 	p, ok, err := s.Published(ctx, "power", "a")
-	if err != nil || !ok || p.Severity != item.Severe || !p.PublishedAt.Equal(t0) {
+	if err != nil || !ok || p.Severity != item.Severe || !p.PublishedAt.Equal(t0) || p.Text != "Feil på linje." {
 		t.Fatalf("p = %+v, ok = %v, err = %v", p, ok, err)
+	}
+}
+
+func TestMigratesPublishRecordsFromBeforeTheTextColumn(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(ctx, `
+		CREATE TABLE published (source TEXT NOT NULL, source_id TEXT NOT NULL, severity INTEGER NOT NULL,
+			published_at INTEGER NOT NULL, PRIMARY KEY (source, source_id));
+		INSERT INTO published VALUES ('police', 'known', 2, 1), ('police', 'pruned', 2, 1);
+		CREATE TABLE items (source TEXT NOT NULL, source_id TEXT NOT NULL, hash TEXT NOT NULL, category TEXT NOT NULL,
+			severity INTEGER NOT NULL, area TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, starts INTEGER NOT NULL,
+			ends INTEGER NOT NULL, active INTEGER NOT NULL, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL,
+			PRIMARY KEY (source, source_id));
+		INSERT INTO items VALUES ('police', 'known', 'h', 'police', 2, 'Røros', 'Ulykke', 'Fører er flydd inn.', 0, 0, 1, 0, 0)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	for range 2 { // the second open must find nothing left to do
+		s, err := Open(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p, ok, err := s.Published(ctx, "police", "known"); !ok || err != nil || p.Text != "Fører er flydd inn." {
+			t.Errorf("known = %+v, %v, %v", p, ok, err)
+		}
+		if p, ok, err := s.Published(ctx, "police", "pruned"); !ok || err != nil || p.Text != "" {
+			t.Errorf("pruned = %+v, %v, %v", p, ok, err)
+		}
+		_ = s.Close()
 	}
 }
 
@@ -178,7 +215,7 @@ func TestPrune(t *testing.T) {
 	apply(t, s, true, outage("ended", item.Minor, true), outage("ongoing", item.Minor, true))
 	apply(t, s, true, outage("ongoing", item.Minor, true))
 	for _, id := range []string{"ended", "ongoing"} {
-		if err := s.MarkPublished(ctx, "power", id, item.Minor, t0); err != nil {
+		if err := s.MarkPublished(ctx, "power", id, item.Minor, "", t0); err != nil {
 			t.Fatal(err)
 		}
 	}

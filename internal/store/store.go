@@ -78,9 +78,27 @@ CREATE TABLE IF NOT EXISTS published (
 	source_id TEXT NOT NULL,
 	severity INTEGER NOT NULL,
 	published_at INTEGER NOT NULL,
+	text TEXT NOT NULL DEFAULT '',
 	PRIMARY KEY (source, source_id)
 );
 `
+
+// migrate brings a database made by an earlier version up to the schema.
+func migrate(ctx context.Context, db *sql.DB) error {
+	var n int
+	err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('published') WHERE name = 'text'`).Scan(&n)
+	if err != nil || n > 0 {
+		return err
+	}
+	// Older records did not keep the text that was told. The item's current
+	// text is the best stand-in: it stops a repeat of what is already known.
+	_, err = db.ExecContext(ctx, `
+		ALTER TABLE published ADD COLUMN text TEXT NOT NULL DEFAULT '';
+		UPDATE published SET text = COALESCE((SELECT i.text FROM items i
+			WHERE i.source = published.source AND i.source_id = published.source_id), '')`)
+	return err
+}
 
 // Open opens (and if needed creates) the database at path.
 func Open(ctx context.Context, path string) (*Store, error) {
@@ -97,6 +115,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
+	}
+	if err := migrate(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate schema: %w", err)
 	}
 	return &Store{db: db}, nil
 }
@@ -343,6 +365,7 @@ func activeMissing(ctx context.Context, tx *sql.Tx, source string, seen map[stri
 type Publication struct {
 	Severity    item.Severity
 	PublishedAt time.Time
+	Text        string // the item's own text when it was told
 }
 
 // Published returns the publish record for an item, if any.
@@ -350,8 +373,8 @@ func (s *Store) Published(ctx context.Context, source, id string) (Publication, 
 	var p Publication
 	var at int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT severity, published_at FROM published WHERE source = ? AND source_id = ?`,
-		source, id).Scan(&p.Severity, &at)
+		`SELECT severity, published_at, text FROM published WHERE source = ? AND source_id = ?`,
+		source, id).Scan(&p.Severity, &at, &p.Text)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Publication{}, false, nil
 	}
@@ -359,12 +382,13 @@ func (s *Store) Published(ctx context.Context, source, id string) (Publication, 
 	return p, err == nil, err
 }
 
-// MarkPublished records that an item was sent at the given severity.
-func (s *Store) MarkPublished(ctx context.Context, source, id string, sev item.Severity, now time.Time) error {
+// MarkPublished records that an item was sent at the given severity, and the
+// text it had then, so that later news about it can be told from a repeat.
+func (s *Store) MarkPublished(ctx context.Context, source, id string, sev item.Severity, text string, now time.Time) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO published (source, source_id, severity, published_at) VALUES (?, ?, ?, ?)
+		INSERT INTO published (source, source_id, severity, published_at, text) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (source, source_id) DO UPDATE SET severity = excluded.severity,
-			published_at = excluded.published_at`, source, id, int(sev), now.Unix())
+			published_at = excluded.published_at, text = excluded.text`, source, id, int(sev), now.Unix(), text)
 	return err
 }
 

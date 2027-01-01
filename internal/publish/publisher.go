@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/868-no/MeshAlerts/internal/item"
@@ -20,7 +21,7 @@ type Sender interface {
 // Records is the publish record kept in the store.
 type Records interface {
 	Published(ctx context.Context, source, id string) (store.Publication, bool, error)
-	MarkPublished(ctx context.Context, source, id string, sev item.Severity, now time.Time) error
+	MarkPublished(ctx context.Context, source, id string, sev item.Severity, text string, now time.Time) error
 	ClearPublished(ctx context.Context, source, id string) error
 }
 
@@ -80,7 +81,15 @@ const (
 type cover struct {
 	source, id string
 	severity   item.Severity
+	text       string // the item's text, recorded to recognise later news
 	resolved   bool
+}
+
+// waiting is an event held for the next digest.
+type waiting struct {
+	store.Event
+	// update marks news about an item that was already announced.
+	update bool
 }
 
 type message struct {
@@ -99,7 +108,7 @@ type Publisher struct {
 	Log      *slog.Logger
 	Now      func() time.Time
 
-	pending  map[string]store.Event // waiting for the next digest, by item
+	pending  map[string]waiting // waiting for the next digest, by item
 	queue    []message
 	lastSent time.Time
 }
@@ -128,52 +137,68 @@ func (p *Publisher) Run(ctx context.Context, events <-chan store.Event) {
 
 // Handle routes one event: sent at once, kept for the digest, or dropped.
 func (p *Publisher) Handle(ctx context.Context, e store.Event) {
-	r := p.route(ctx, e)
+	r, update := p.route(ctx, e)
 	p.Log.Debug("routed", "route", int(r), "kind", string(e.Kind), "source", e.Item.Source, "id", e.Item.SourceID)
 	switch r {
 	case drop:
 	case digest:
 		if p.pending == nil {
-			p.pending = map[string]store.Event{}
+			p.pending = map[string]waiting{}
 		}
-		p.pending[key(e.Item)] = e
+		p.pending[key(e.Item)] = waiting{e, update}
 	case immediate:
 		delete(p.pending, key(e.Item))
-		p.enqueueImmediate(e)
+		p.enqueueImmediate(e, update)
 	}
 }
 
-func (p *Publisher) route(ctx context.Context, e store.Event) route {
+// route decides what happens to an event. The second result marks news about
+// an item that was already announced.
+func (p *Publisher) route(ctx context.Context, e store.Event) (route, bool) {
 	it := e.Item
 	pub, published, err := p.Records.Published(ctx, it.Source, it.SourceID)
 	if err != nil {
 		p.Log.Warn("publish record", "error", err)
 	}
 	if e.Kind == store.Resolved {
-		if _, waiting := p.pending[key(it)]; waiting && !published {
+		if _, held := p.pending[key(it)]; held && !published {
 			// It began and ended between two digests; say nothing.
 			delete(p.pending, key(it))
-			return drop
+			return drop, false
 		}
 		if !published {
-			return drop // never announced, so its end is not news
+			return drop, false // never announced, so its end is not news
 		}
-		return digest
+		return digest, false
 	}
-	if it.Severity < p.Opts.DigestMin {
-		return drop
-	}
-	if published && it.Severity <= pub.Severity {
-		return drop // already told at this level
+	update := false
+	switch {
+	case published && it.Severity <= pub.Severity:
+		// Already told at this level. Say more only if the source has: a
+		// follow-up in the police log, a new cause for an outage. That
+		// holds even if the item has since fallen below the digest level.
+		if !newText(it.Text, pub.Text) {
+			return drop, false
+		}
+		update = true
+	case it.Severity < p.Opts.DigestMin:
+		return drop, false
 	}
 	if it.Category == CategoryEmergency || it.Severity >= p.Opts.ImmediateMin {
-		return immediate
+		return immediate, update
 	}
-	return digest
+	return digest, update
 }
 
-func (p *Publisher) enqueueImmediate(e store.Event) {
-	c := []cover{{e.Item.Source, e.Item.SourceID, e.Item.Severity, false}}
+// newText reports whether an item's text says something its announced text
+// did not. Differences in case and spacing are not news.
+func newText(now, told string) bool {
+	now = clean(now)
+	return now != "" && !strings.EqualFold(now, clean(told))
+}
+
+func (p *Publisher) enqueueImmediate(e store.Event, update bool) {
+	c := []cover{{e.Item.Source, e.Item.SourceID, e.Item.Severity, e.Item.Text, false}}
 	expires := p.Now().Add(p.Opts.ImmediateTTL)
 
 	if e.Item.Category == CategoryEmergency {
@@ -191,7 +216,7 @@ func (p *Publisher) enqueueImmediate(e store.Event) {
 	}
 	// Urgent messages go out as the template; they do not wait for a rewriter.
 	p.push(message{
-		text:    Truncate(Full(e, p.Opts.Location), p.Opts.MaxBytes),
+		text:    TruncateWords(updatePrefix(update)+Full(e, p.Opts.Location), p.Opts.MaxBytes),
 		urgent:  true,
 		expires: expires,
 		covers:  c,
@@ -204,21 +229,40 @@ func (p *Publisher) FlushDigest(ctx context.Context) {
 		return
 	}
 	events := make([]store.Event, 0, len(p.pending))
-	for _, e := range p.pending {
-		events = append(events, e)
+	updates := map[string]bool{}
+	for k, w := range p.pending {
+		events = append(events, w.Event)
+		updates[k] = w.update
 	}
 	p.pending = nil
 	slices.SortFunc(events, bySeverity)
+	// full is the text of an item that gets more than a headline.
+	full := func(e store.Event) string {
+		return TruncateWords(updatePrefix(updates[key(e.Item)])+Full(e, p.Opts.Location), p.Opts.MaxBytes)
+	}
 
-	lines := make([]string, len(events))
-	for i, e := range events {
-		lines[i] = Headline(e)
+	var texts []string
+	if len(events) == 1 {
+		// Alone in the digest, an item has the whole message: say what
+		// happened, not only what kind of thing it was.
+		texts = []string{full(events[0])}
+	} else {
+		lines := make([]string, len(events))
+		for i, e := range events {
+			lines[i] = Headline(e)
+			if updates[key(e.Item)] {
+				// The headline alone would repeat what is known; the
+				// news is in the text.
+				lines[i] = full(e)
+			}
+		}
+		var left int
+		texts, left = packLines(lines, p.Opts.MaxBytes, p.Opts.MaxDigestMessages)
+		if left > 0 {
+			p.Log.Info("digest full; least severe items left out", "left_out", left)
+		}
+		events = events[:len(events)-left]
 	}
-	texts, left := packLines(lines, p.Opts.MaxBytes, p.Opts.MaxDigestMessages)
-	if left > 0 {
-		p.Log.Info("digest full; least severe items left out", "left_out", left)
-	}
-	events = events[:len(events)-left]
 
 	// A single-message digest can be reworded as a whole.
 	if p.Rewriter != nil && len(texts) == 1 {
@@ -229,7 +273,7 @@ func (p *Publisher) FlushDigest(ctx context.Context) {
 
 	covers := make([]cover, len(events))
 	for i, e := range events {
-		covers[i] = cover{e.Item.Source, e.Item.SourceID, e.Item.Severity, e.Kind == store.Resolved}
+		covers[i] = cover{e.Item.Source, e.Item.SourceID, e.Item.Severity, e.Item.Text, e.Kind == store.Resolved}
 	}
 	expires := p.Now().Add(p.Opts.DigestTTL)
 	for i, t := range texts {
@@ -284,7 +328,7 @@ func (p *Publisher) Pump(ctx context.Context) bool {
 		if c.resolved {
 			err = p.Records.ClearPublished(ctx, c.source, c.id)
 		} else {
-			err = p.Records.MarkPublished(ctx, c.source, c.id, c.severity, now)
+			err = p.Records.MarkPublished(ctx, c.source, c.id, c.severity, c.text, now)
 		}
 		if err != nil {
 			p.Log.Warn("publish record", "error", err)

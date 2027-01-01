@@ -106,7 +106,7 @@ Most feeds do not announce endings, so disappearance from an "ongoing" list is h
 
 ### Publish record: what have we told the mesh?
 
-- Whether an item was published, when, and at what severity
+- Whether an item was published, when, at what severity, and the text it had then
 
 This prevents re-broadcasting after a restart and allows "resolved" to be sent only for things that were actually announced.
 
@@ -124,12 +124,12 @@ This prevents re-broadcasting after a restart and allows "resolved" to be sent o
 Each event is routed one of three ways:
 
 - **Immediate.** Severity `severe` or `extreme`, and every emergency alert: an orange or red warning, an outage of 1000+ customers.
-- **Digest.** Severity `minor` or `moderate`, batched and sent every 5 minutes (`MESHALERTS_DIGEST_EVERY`). Most severe first, at most three messages; what does not fit is left out and stays unannounced.
+- **Digest.** Severity `minor` or `moderate`, batched and sent every 5 minutes (`MESHALERTS_DIGEST_EVERY`). Most severe first, at most three messages; what does not fit is left out and stays unannounced. Each item is one line, what and where. A digest with a single item carries that item's own text as well, shortened between words to fit.
 - **Dropped.** Severity `info`: routine police log entries, planned water work, small outages, informational transit notices.
 
 Further rules:
 
-- **No repeats at the same level.** An item already announced is only mentioned again if its severity rises. A reworded text is not news.
+- **No repeats, but news goes out.** An item already announced is mentioned again if its severity rises, or if the source's own text has changed: a follow-up in the police log, a new cause for an outage. The second case goes out as `Oppdatering: …` with the new text, also in a digest of several items, and even if the item has since fallen below the digest level. A change only in the title, times, severity, case or spacing is not news.
 - **Ends.** An "over" line goes in the digest, and only for items that were announced.
 - **Short-lived items.** Something that begins and ends between two digests is not mentioned at all.
 
@@ -167,7 +167,7 @@ Used when AI inference is reachable. It rewrites or condenses the same event; if
 | Guard | Rule | On failure |
 |---|---|---|
 | Length | Measured in bytes after UTF-8 encoding, not characters; æ, ø and å take two bytes each | Retry once with a stricter instruction, then use the template |
-| Facts | Every number in the output, and every capitalised word that does not start a sentence, must also occur in the source text | Use the template |
+| Facts | Every number in the output, and every capitalised word that does not start a sentence, must also occur in the source text. A compound written from source words of three letters or more is accepted ("Snøscooterulykke" for "ulykke med snøscooter") | Use the template |
 | Timeout | 60 seconds by default; Strata's answers took 13–17 seconds | Use the template |
 
 One packet carries at most 233 bytes of text (`DATA_PAYLOAD_LEN` in the protobuf definitions, v2.8.4). The service defaults to 200 and refuses a configured limit above 233.

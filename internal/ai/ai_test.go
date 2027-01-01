@@ -170,6 +170,29 @@ func TestCheckSkipsSentenceInitialWords(t *testing.T) {
 	}
 }
 
+func TestCheckAcceptsCompoundsOfSourceWords(t *testing.T) {
+	material := "Politi: Ulykke – Røros\n\nDetaljer (Ulykke, Røros): Kl. 1404: Melding om en ulykke med snøscooter på Glåmos. " +
+		"Skal være en mann i 30 åra som har kjørt. Trafikk og politi."
+	for _, ok := range []string{
+		"Røros: Snøscooterulykke på Glåmos kl. 1404.",
+		"Røros: Snøscooter-ulykke på Glåmos.",
+		"Melding om Trafikksulykke på Glåmos.", // linking s
+	} {
+		if err := Check(ok, material, 200); err != nil {
+			t.Errorf("%q rejected: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		"Røros: Snøscooterulykke på Brekken.",   // a place that is not in the source
+		"Røros: Bilulykke på Glåmos.",           // "bil" is not in the source
+		"Ulykke på Glåmos, melding fra Enmann.", // parts shorter than three letters do not count
+	} {
+		if err := Check(bad, material, 200); !errors.Is(err, ErrNewFacts) {
+			t.Errorf("%q: err = %v, want ErrNewFacts", bad, err)
+		}
+	}
+}
+
 func TestCheckCountsBytes(t *testing.T) {
 	// 100 × "ø" is 100 characters but 200 bytes.
 	s := strings.Repeat("ø", 100)

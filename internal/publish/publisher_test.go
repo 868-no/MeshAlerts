@@ -34,8 +34,8 @@ func (m memRecords) Published(_ context.Context, source, id string) (store.Publi
 	return p, ok, nil
 }
 
-func (m memRecords) MarkPublished(_ context.Context, source, id string, sev item.Severity, now time.Time) error {
-	m[source+"/"+id] = store.Publication{Severity: sev, PublishedAt: now}
+func (m memRecords) MarkPublished(_ context.Context, source, id string, sev item.Severity, text string, now time.Time) error {
+	m[source+"/"+id] = store.Publication{Severity: sev, PublishedAt: now, Text: text}
 	return nil
 }
 
@@ -314,8 +314,110 @@ func TestRewriterAppliesToDigestOnly(t *testing.T) {
 	h.Handle(ctx, ev(store.New, "d", "power", item.Minor))
 	h.FlushDigest(ctx)
 	h.drain()
-	if len(h.sender.sent) != 1 || h.sender.sent[0] != "Strøm: Hendelse d – Trondheim" {
+	if len(h.sender.sent) != 1 || h.sender.sent[0] != "Strøm: Hendelse d – Trondheim. Detaljer." {
 		t.Fatalf("the template was not used when the rewriter declined: %q", h.sender.sent)
+	}
+}
+
+func TestFollowUpGoesOutOnceAsAnUpdate(t *testing.T) {
+	h := newHarness()
+	first := ev(store.New, "t", "police", item.Moderate)
+	first.Item.Title, first.Item.Area, first.Item.Text = "Ulykke", "Røros", "Melding om en ulykke med snøscooter på Glåmos."
+	h.Handle(ctx, first)
+	h.FlushDigest(ctx)
+	h.drain()
+
+	// The same text again, with only other fields changed, is not news.
+	same := first
+	same.Kind, same.Item.Severity, same.Item.Title = store.Changed, item.Minor, "Ulykke, oppdatert"
+	same.Item.Text = "Melding om en  ulykke med snøscooter på Glåmos. "
+	h.Handle(ctx, same)
+	h.FlushDigest(ctx)
+	h.drain()
+	if len(h.sender.sent) != 1 {
+		t.Fatalf("the same text was sent again: %q", h.sender.sent)
+	}
+
+	// A follow-up is, even after the item has fallen below the digest level.
+	next := first
+	next.Kind, next.Item.Severity, next.Item.Text = store.Changed, item.Info, "Fører er flydd inn til SOH av NLA."
+	h.Handle(ctx, next)
+	h.FlushDigest(ctx)
+	h.drain()
+	if len(h.sender.sent) != 2 || h.sender.sent[1] != "Oppdatering: Politi: Ulykke – Røros. Fører er flydd inn til SOH av NLA." {
+		t.Fatalf("sent = %q", h.sender.sent)
+	}
+	h.Handle(ctx, next)
+	h.FlushDigest(ctx)
+	h.drain()
+	if len(h.sender.sent) != 2 {
+		t.Fatalf("the follow-up was sent twice: %q", h.sender.sent)
+	}
+
+	// Among other items, the update still carries its text; a headline
+	// alone would repeat what was already said.
+	third := next
+	third.Item.Text = "Politiet er på stedet og tar avhør av vitner."
+	h.Handle(ctx, third)
+	h.Handle(ctx, ev(store.New, "p", "power", item.Minor))
+	h.FlushDigest(ctx)
+	h.drain()
+	want := "Strøm: Hendelse p – Trondheim\nOppdatering: Politi: Ulykke – Røros. Politiet er på stedet og tar avhør av vitner."
+	if len(h.sender.sent) != 3 || h.sender.sent[2] != want {
+		t.Fatalf("sent = %q, want %q", h.sender.sent, want)
+	}
+}
+
+func TestSevereFollowUpGoesOutAtOnce(t *testing.T) {
+	h := newHarness()
+	h.Handle(ctx, ev(store.New, "w", "weather", item.Severe))
+	h.drain()
+	next := ev(store.Changed, "w", "weather", item.Severe)
+	next.Item.Text = "Gjelder nå også Fosen."
+	h.Handle(ctx, next)
+	h.drain()
+	if len(h.sender.sent) != 2 || h.sender.sent[1] != "Oppdatering: Vær: Hendelse w – Trondheim. Gjelder nå også Fosen." {
+		t.Fatalf("sent = %q", h.sender.sent)
+	}
+}
+
+func TestLoneDigestItemCarriesItsText(t *testing.T) {
+	h := newHarness()
+	e := ev(store.New, "a", "police", item.Moderate)
+	e.Item.Title, e.Item.Area = "Ulykke", "Røros"
+	e.Item.Text = "Kl. 1404: Melding om en ulykke med snøscooter på Glåmos. Skal være en mann i 30 åra som har kjørt. " +
+		"Uvisst hva som har skjedd og uvisst skadegrad. Helse har kommet frem. Det vil ta tid før politiet kommer til åstedet."
+	h.Handle(ctx, e)
+	h.FlushDigest(ctx)
+	h.drain()
+	if len(h.sender.sent) != 1 {
+		t.Fatalf("sent = %q", h.sender.sent)
+	}
+	got := h.sender.sent[0]
+	if !strings.HasPrefix(got, "Politi: Ulykke – Røros. Kl. 1404: Melding om en ulykke med snøscooter på Glåmos.") {
+		t.Errorf("the source text is missing: %q", got)
+	}
+	if len(got) > h.Opts.MaxBytes || !strings.HasSuffix(got, "…") {
+		t.Errorf("not shortened to the limit: %q (%d bytes)", got, len(got))
+	}
+	if cut := strings.TrimSuffix(got, "…"); !strings.HasPrefix(e.Item.Text[strings.Index(e.Item.Text, "Kl."):]+" ", cut[len("Politi: Ulykke – Røros. "):]+" ") {
+		t.Errorf("cut in the middle of a word: %q", got)
+	}
+}
+
+func TestTruncateWords(t *testing.T) {
+	s := "Blåbærsyltetøy på Røros, følg råd fra Sør-Trøndelag."
+	for n := 0; n <= len(s)+1; n++ {
+		got := TruncateWords(s, n)
+		if len(got) > n || !utf8.ValidString(got) {
+			t.Fatalf("TruncateWords(%d) = %q (%d bytes)", n, got, len(got))
+		}
+	}
+	if got, want := TruncateWords(s, 40), "Blåbærsyltetøy på Røros, følg…"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := TruncateWords(s, len(s)); got != s {
+		t.Errorf("text that fits was changed: %q", got)
 	}
 }
 
