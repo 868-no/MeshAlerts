@@ -298,24 +298,55 @@ func (f fixedRewriter) Rewrite(context.Context, string, []store.Event, int) (str
 	return f.text, f.text != ""
 }
 
-func TestRewriterAppliesToDigestOnly(t *testing.T) {
+func TestRewriterOnlyShortensWhatIsTooLong(t *testing.T) {
+	long := strings.Repeat("Mange detaljer om hendelsen. ", 10)
+
+	// A lone digest item that is too long is offered to the rewriter.
 	h := newHarness()
-	h.Rewriter = fixedRewriter{"omskrevet"}
-	h.Handle(ctx, ev(store.New, "u", "weather", item.Severe))
-	h.Handle(ctx, ev(store.New, "d", "power", item.Minor))
+	h.Rewriter = fixedRewriter{"forkortet"}
+	e := ev(store.New, "d", "power", item.Minor)
+	e.Item.Text = long
+	h.Handle(ctx, e)
 	h.FlushDigest(ctx)
 	h.drain()
-	if len(h.sender.sent) != 2 || strings.Contains(h.sender.sent[0], "omskrevet") || h.sender.sent[1] != "omskrevet" {
+	if len(h.sender.sent) != 1 || h.sender.sent[0] != "forkortet" {
 		t.Fatalf("sent = %q", h.sender.sent)
 	}
 
+	// If the rewriter declines, the text is cut off at the limit.
 	h = newHarness()
-	h.Rewriter = fixedRewriter{""} // declines
-	h.Handle(ctx, ev(store.New, "d", "power", item.Minor))
+	h.Rewriter = fixedRewriter{""}
+	h.Handle(ctx, e)
 	h.FlushDigest(ctx)
 	h.drain()
-	if len(h.sender.sent) != 1 || h.sender.sent[0] != "Strøm: Hendelse d – Trondheim. Detaljer." {
-		t.Fatalf("the template was not used when the rewriter declined: %q", h.sender.sent)
+	if len(h.sender.sent) != 1 || !strings.HasPrefix(h.sender.sent[0], "Strøm: Hendelse d – Trondheim. Mange detaljer") ||
+		!strings.HasSuffix(h.sender.sent[0], "…") || len(h.sender.sent[0]) > h.Opts.MaxBytes {
+		t.Fatalf("the cut-off text was not used when the rewriter declined: %q", h.sender.sent)
+	}
+
+	// Text that fits, urgent messages and digests of several items are
+	// never handed to it.
+	h = newHarness()
+	h.Rewriter = fixedRewriter{"forkortet"}
+	h.Handle(ctx, ev(store.New, "d", "power", item.Minor))
+	h.FlushDigest(ctx)
+	urgent := ev(store.New, "u", "weather", item.Severe)
+	urgent.Item.Text = long
+	h.Handle(ctx, urgent)
+	h.drain()
+	other := ev(store.New, "x", "power", item.Minor)
+	other.Item.Text = long
+	h.Handle(ctx, other)
+	h.Handle(ctx, ev(store.New, "w", "water", item.Minor))
+	h.FlushDigest(ctx)
+	h.drain()
+	for _, m := range h.sender.sent {
+		if m == "forkortet" {
+			t.Fatalf("the rewriter was used where it should not be: %q", h.sender.sent)
+		}
+	}
+	if len(h.sender.sent) != 3 {
+		t.Fatalf("sent = %q", h.sender.sent)
 	}
 }
 

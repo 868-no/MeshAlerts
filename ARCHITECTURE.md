@@ -157,7 +157,7 @@ event ──▶ template ──▶ text ─────────────�
 
 Used when AI inference is reachable. It rewrites or condenses the same event; if it is down, slow or returns something unusable, the template text is sent instead.
 
-- **Good fit:** condensing long free text (police log entries, water notices, text forecasts) and merging a batch of items into one digest. The digest is where it adds the most.
+- **Good fit:** shortening long free text (police log entries, water notices, text forecasts) so that it fits in one message with as much of its detail as possible.
 - **Not its job:** deciding whether something is published, or its severity. Those stay rule-based in the policy, so a missing or wrong model never suppresses or invents an alert.
 - **Emergency alerts bypass it.** National emergency alerts are sent verbatim, split across messages if needed.
 - **Urgent messages do not wait for it.** Immediate events are sent from the template at once.
@@ -174,7 +174,7 @@ One packet carries at most 233 bytes of text (`DATA_PAYLOAD_LEN` in the protobuf
 
 The fact guard catches invented times, counts and place names. It does not catch a false claim built only from words and numbers that are in the source, or a new name placed first in a sentence. Because the decision to publish never depends on the model, the worst case is a badly worded message about a real item.
 
-Only a digest that fits in one message is offered to the model. Messages sent at once, multi-message digests and emergency alerts always use the template.
+The model shortens; it does not rewrite. It is asked only when a digest holds a single item whose text is too long to send whole, and told to keep the source's own words, drop the least important parts first, and still give a true picture of the event. The request states how many words must go, since a model cannot count bytes. Text that fits is sent as it is. Messages sent at once, digests of several items and emergency alerts never go to the model. If its answer fails a check, the text is cut off at the limit instead.
 
 #### Integration
 

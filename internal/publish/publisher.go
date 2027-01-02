@@ -25,9 +25,9 @@ type Records interface {
 	ClearPublished(ctx context.Context, source, id string) error
 }
 
-// Rewriter optionally improves a template text, for example with a language
-// model. It returns false when it has nothing better; the template is then
-// used as it is.
+// Rewriter optionally shortens a text that is too long to send whole, for
+// example with a language model. It returns false when it has nothing
+// better; the text is then cut off at the limit.
 type Rewriter interface {
 	Rewrite(ctx context.Context, template string, events []store.Event, maxBytes int) (string, bool)
 }
@@ -245,7 +245,15 @@ func (p *Publisher) FlushDigest(ctx context.Context) {
 	if len(events) == 1 {
 		// Alone in the digest, an item has the whole message: say what
 		// happened, not only what kind of thing it was.
-		texts = []string{full(events[0])}
+		whole := updatePrefix(updates[key(events[0].Item)]) + Full(events[0], p.Opts.Location)
+		texts = []string{TruncateWords(whole, p.Opts.MaxBytes)}
+		// Too long to send whole: a rewriter may shorten it with more
+		// care than cutting it off. Text that fits goes out as it is.
+		if p.Rewriter != nil && len(whole) > p.Opts.MaxBytes {
+			if better, ok := p.Rewriter.Rewrite(ctx, whole, events, p.Opts.MaxBytes); ok {
+				texts[0] = better
+			}
+		}
 	} else {
 		lines := make([]string, len(events))
 		for i, e := range events {
@@ -262,13 +270,6 @@ func (p *Publisher) FlushDigest(ctx context.Context) {
 			p.Log.Info("digest full; least severe items left out", "left_out", left)
 		}
 		events = events[:len(events)-left]
-	}
-
-	// A single-message digest can be reworded as a whole.
-	if p.Rewriter != nil && len(texts) == 1 {
-		if better, ok := p.Rewriter.Rewrite(ctx, texts[0], events, p.Opts.MaxBytes); ok {
-			texts[0] = better
-		}
 	}
 
 	covers := make([]cover, len(events))

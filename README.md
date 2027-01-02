@@ -35,7 +35,7 @@ To run that instead of building locally, set `image: ghcr.io/868-no/meshalerts:l
 - **In a digest every 5 minutes:** yellow warnings, fire, rescue and accident entries from the police log, urgent water shutoffs, outages of 20+ customers, newly closed bus stops.
 - **Not at all:** routine police log entries, planned water work, small outages, timetable information.
 
-Messages are at most 200 bytes and at least 30 seconds apart. With `MESHALERTS_AI_URL` set, a digest is reworded by a language model when its answer passes the checks; otherwise the built-in template is used.
+Messages are at most 200 bytes and at least 30 seconds apart. With `MESHALERTS_AI_URL` set, a single item whose text is too long is shortened by a language model when its answer passes the checks; otherwise the text is cut off at the limit.
 
 ## Checking the node
 
